@@ -1,0 +1,93 @@
+<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Cat Cliff VR</title>
+<style>body{margin:0;background:#18231c;color:white;font:16px system-ui;overflow:hidden}canvas{width:100vw;height:100vh;display:block;touch-action:none}button{background:#39244d;color:white;border:1px solid #fff9;border-radius:12px;padding:12px;font-size:16px;touch-action:none}#hud{position:absolute;top:10px;left:10px;background:#1e172dcc;padding:10px;border-radius:12px;pointer-events:none}#pad{position:absolute;bottom:15px;left:12px;display:grid;grid-template-columns:repeat(3,46px);gap:4px}#pad button{height:46px;padding:4px}#act{position:absolute;right:12px;bottom:15px;display:grid;gap:6px}#vr{position:absolute;top:10px;right:10px}#msg{position:absolute;bottom:20%;width:100%;text-align:center;pointer-events:none}</style>
+<canvas id="c"></canvas><div id="hud">CAT CLIFF • Arm movement<br>Quest: push off the ground with your hands</div><button id="vr">Enter VR</button><div id="pad"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div><div id="act"><button id="jump">Jump</button><button id="push">Push</button></div><div id="msg"></div>
+<script>
+const c=document.querySelector('#c'),gl=c.getContext('webgl',{antialias:true,xrCompatible:true});
+if(!gl){document.querySelector('#msg').textContent='WebGL unavailable. Open in a browser with WebGL enabled.';throw Error('WebGL unavailable')}
+const vs=`attribute vec3 p;attribute vec3 color;uniform mat4 vp;varying vec3 col;void main(){gl_Position=vp*vec4(p,1.);col=color;}`;
+const fs=`precision mediump float;varying vec3 col;void main(){gl_FragColor=vec4(col,1.);}`;
+function shader(t,s){let a=gl.createShader(t);gl.shaderSource(a,s);gl.compileShader(a);return a}
+let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+let pa=gl.getAttribLocation(prog,'p'),ca=gl.getAttribLocation(prog,'color'),u=gl.getUniformLocation(prog,'vp');
+gl.enableVertexAttribArray(pa);gl.enableVertexAttribArray(ca);gl.enable(gl.DEPTH_TEST);
+let verts=[];
+function tri(a,b,c,col,k=1){let n=parseInt(col,16),rgb=[(n>>16&255)/255*k,(n>>8&255)/255*k,(n&255)/255*k];for(let p of [a,b,c])verts.push(...p,...rgb)}
+function quad(a,b,c,d,col,k){tri(a,b,c,col,k);tri(a,c,d,col,k)}
+function box(x,y,z,w,h,d,col){let a=x-w/2,b=x+w/2,e=y,f=y+h,g=z-d/2,j=z+d/2;
+quad([a,e,g],[b,e,g],[b,f,g],[a,f,g],col,.75);quad([a,e,j],[b,e,j],[b,f,j],[a,f,j],col,.92);
+quad([a,e,g],[a,e,j],[a,f,j],[a,f,g],col,.65);quad([b,e,g],[b,e,j],[b,f,j],[b,f,g],col,.83);
+quad([a,f,g],[b,f,g],[b,f,j],[a,f,j],col,1.08);quad([a,e,g],[b,e,g],[b,e,j],[a,e,j],col,.5)}
+function ball(x,y,z,a,b,d,col){let N=10,M=7;function p(i,j){let t=i*Math.PI/M,h=j*2*Math.PI/N;return [x+a*Math.sin(t)*Math.cos(h),y+b*Math.cos(t),z+d*Math.sin(t)*Math.sin(h)]}for(let i=0;i<M;i++)for(let j=0;j<N;j++)quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),col,.77+.16*Math.cos(j*.628-1)+.14*(1-i/M))}
+function cat(x,z){let P='9224c3',L='b13cdb',W='e5dce8',F='d4a47b',D='241d29';
+ball(x,1.08,z,.43,.55,.27,P);ball(x,1.09,z+.22,.28,.39,.07,W);
+ball(x,1.82,z,.39,.39,.33,L);ball(x,1.81,z+.26,.29,.28,.12,F);
+for(let s of [-1,1]){let xx=x+s*.23;tri([xx-.12,2.03,z+.04],[xx+.12,2.03,z+.04],[xx+s*.05,2.28,z+.04],L);tri([xx-.12,2.03,z+.04],[xx+s*.05,2.28,z+.04],[xx,2.03,z-.16],P);
+ball(x+s*.12,1.86,z+.37,.083,.09,.04,D);ball(x+s*.12-.018,1.89,z+.408,.02,.02,.015,'ffffff');
+ball(x+s*.08,1.71,z+.36,.09,.06,.04,'ebc5a1');
+ball(x+s*.43,1.02,z,.16,.42,.16,P);ball(x+s*.5,.53,z,.13,.3,.13,L);ball(x+s*.51,.25,z,.18,.12,.17,P)}
+ball(x,1.74,z+.41,.05,.035,.03,'9b626c')}
+let seed=13;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+// Cliff arena, central ravine, crossed timber bridges and stream.
+box(0,-2.5,0,44,.3,44,'674f40');
+for(let x=-20;x<20;x+=2)for(let z=-20;z<20;z+=2){
+if(Math.abs(x+1)<5&&Math.abs(z+1)<5)continue;
+box(x+1,-2.2,z+1,2,2.2,2,'785740');box(x+1,0,z+1,2,.10,2,rand()<.5?'71974e':'789e56')}
+for(let i=-20;i<=20;i+=2){for(let [x,z] of [[i,-21],[i,21],[-21,i],[21,i]]){box(x,0,z,2,7+rand()*3,2,'685043');box(x,2,z,2.04,.18,2.04,'77594a')}}
+box(0,-2.17,0,9,.06,9,'359dc1');
+for(let i=-5;i<=5;i+=.55){box(i,.05,0,.51,.18,1.05,'ae8058');box(0,.08,i,1.05,.18,.51,'b58a62')}
+for(let i=0;i<38;i++){let x=rand()*36-18,z=rand()*36-18;if(Math.abs(x)<6&&Math.abs(z)<6)continue;
+box(x,.1,z,.45,2.7,.45,'795335');box(x,2.4,z,2.2,1.0,2.2,'467a3d');box(x+.4,3.2,z,1.5,.65,1.5,'598f48')}
+for(let i=0;i<12;i++){let x=rand()*30-15,z=rand()*30-15;if(Math.abs(x)>6||Math.abs(z)>6)box(x,.1,z,.9,.45,.8,'83776a')}
+cat(-2,8);cat(3,-7);cat(-8,-3);
+let buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);let count=verts.length/6;
+function bind(){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(pa,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(ca,3,gl.FLOAT,false,24,12)}
+function mul(a,b){let o=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)o[j*4+i]+=a[k*4+i]*b[j*4+k];return o}
+function persp(f,asp,n=.05,far=100){let t=1/Math.tan(f/2);return [t/asp,0,0,0,0,t,0,0,0,0,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]}
+let x=0,z=11,y=1.65,yaw=0,pitch=0,vel=0,keys={},push=0,session=null,prev=0;
+function view(){let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+let right=[cy,0,sy],up=[-sy*sp,cp,cy*sp],back=[-sy*cp,-sp,cy*cp];let dot=a=>-(a[0]*x+a[1]*y+a[2]*z);
+return [right[0],up[0],back[0],0,right[1],up[1],back[1],0,right[2],up[2],back[2],0,dot(right),dot(up),dot(back),1]}
+function ground(xx,zz){if(Math.abs(xx)>19||Math.abs(zz)>19)return false;if(Math.abs(xx)<5&&Math.abs(zz)<5&&Math.abs(xx)>.52&&Math.abs(zz)>.52)return false;return true}
+function move(dt){let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),n=Math.hypot(f,s)||1;
+let speed=3+(push>0?2:0),xx=x+(f*Math.sin(yaw)+s*Math.cos(yaw))*dt*speed/n,zz=z+(-f*Math.cos(yaw)+s*Math.sin(yaw))*dt*speed/n;
+if(ground(xx,zz)||y>2.2){x=xx;z=zz}push=Math.max(0,push-dt);vel-=9*dt;y+=vel*dt;if(y<1.65){y=1.65;vel=0}}
+function render(t){if(session)return;let dt=Math.min(.05,(t-prev)/1000||0);prev=t;move(dt);let d=Math.min(devicePixelRatio||1,1.5),w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+gl.viewport(0,0,w,h);gl.clearColor(.55,.74,.85,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);bind();gl.uniformMatrix4fv(u,false,mul(persp(1.2,w/h),view()));gl.drawArrays(gl.TRIANGLES,0,count);requestAnimationFrame(render)}
+requestAnimationFrame(render);
+document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false});
+let drag=null;c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.005;pitch=Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-drag[1])*.005));drag=[e.clientX,e.clientY]}};c.onpointerup=c.onpointercancel=()=>drag=null;
+document.querySelector('#jump').onclick=()=>{if(y<=1.66)vel=4.2};document.querySelector('#push').onclick=()=>push=.5;
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let handHistory={};
+let vr=document.querySelector('#vr'),msg=document.querySelector('#msg');
+vr.onclick=async()=>{if(!navigator.xr){msg.textContent='VR requires Quest Browser on a secure HTTPS website.';return}
+try{session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});await gl.makeXRCompatible();let layer=new XRWebGLLayer(session,gl);session.updateRenderState({baseLayer:layer});let ref=await session.requestReferenceSpace('local-floor');let last=0;
+session.addEventListener('end',()=>{session=null;handHistory={};prev=0;requestAnimationFrame(render)});
+function frame(t,fr){let se=fr.session;se.requestAnimationFrame(frame);let pose=fr.getViewerPose(ref);if(!pose)return;let dt=Math.min(.05,(t-last)/1000||0);last=t;
+// Arm locomotion: when a controller touches the ground, moving it
+// backwards or downwards pushes the player in the opposite direction.
+let hands=[];
+for(let src of se.inputSources){
+ let space=src.gripSpace||src.targetRaySpace;
+ if(!space)continue;
+ let hp=fr.getPose(space,ref);if(!hp)continue;
+ let p=hp.transform.position;hands.push({id:src.handedness||'none',p:[p.x,p.y,p.z]});
+}
+let dx=0,dy=0,dz=0,n=0;
+for(let h of hands){
+ let wx=x+h.p[0],wy=y-1.65+h.p[1],wz=z+h.p[2];
+ let floor=ground(wx,wz)?0.1:-2.1;
+ let old=handHistory[h.id];
+ if(old && (wy<=floor+.13 || old.contact)){
+   let mx=old.p[0]-h.p[0],my=old.p[1]-h.p[1],mz=old.p[2]-h.p[2];
+   if(Math.hypot(mx,my,mz)<.35){dx+=mx;dy+=my;dz+=mz;n++}
+ }
+ handHistory[h.id]={p:h.p,contact:wy<=floor+.13};
+}
+if(n){let xx=x+dx/n,zz=z+dz/n;if(ground(xx,zz)){x=xx;z=zz}if(dy>0){y+=dy/n;vel=Math.max(vel,dy/n/Math.max(dt,.01)*.65)}}
+vel-=9*dt;y+=vel*dt;if(y<1.65){y=1.65;vel=0}
+gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.clearColor(.55,.74,.85,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);bind();
+for(let eye of pose.views){let vp=layer.getViewport(eye);gl.viewport(vp.x,vp.y,vp.width,vp.height);
+let base=view();base[13]+=1.65;let mat=mul(eye.projectionMatrix,mul(eye.transform.inverse.matrix,base));gl.uniformMatrix4fv(u,false,mat);gl.drawArrays(gl.TRIANGLES,0,count)}}
+session.requestAnimationFrame(frame)}catch(e){session=null;msg.textContent='Could not start VR: '+e.message}};
+</script></html>
